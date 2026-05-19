@@ -1,22 +1,28 @@
 openapi: 3.1.0
 info:
-  # Do not change the title, if the title changes, the import paths will be broken
   title: Api
   version: 0.1.0
-  description: API specification
+  description: Noones Trading Bot API
 servers:
   - url: /api
     description: Base API path
 tags:
   - name: health
     description: Health operations
+  - name: trades
+    description: Trade management
+  - name: config
+    description: Bot configuration
+  - name: webhook
+    description: Noones webhook receiver
+  - name: stats
+    description: Dashboard statistics
 paths:
   /healthz:
     get:
       operationId: healthCheck
       tags: [health]
       summary: Health check
-      description: Returns server health status
       responses:
         "200":
           description: Healthy
@@ -24,6 +30,171 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/HealthStatus"
+
+  /trades:
+    get:
+      operationId: listTrades
+      tags: [trades]
+      summary: List all trades
+      parameters:
+        - in: query
+          name: status
+          schema:
+            type: string
+          description: Filter by noones status
+        - in: query
+          name: botState
+          schema:
+            type: string
+          description: Filter by bot state
+      responses:
+        "200":
+          description: List of trades
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/Trade"
+
+  /trades/{tradeHash}:
+    get:
+      operationId: getTrade
+      tags: [trades]
+      summary: Get trade details
+      parameters:
+        - in: path
+          name: tradeHash
+          required: true
+          schema:
+            type: string
+      responses:
+        "200":
+          description: Trade details
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Trade"
+        "404":
+          description: Trade not found
+
+  /trades/{tradeHash}/events:
+    get:
+      operationId: getTradeEvents
+      tags: [trades]
+      summary: Get all events for a trade
+      parameters:
+        - in: path
+          name: tradeHash
+          required: true
+          schema:
+            type: string
+      responses:
+        "200":
+          description: Trade events
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/TradeEvent"
+
+  /trades/{tradeHash}/evidence:
+    get:
+      operationId: getTradeEvidence
+      tags: [trades]
+      summary: Get payment evidence for a trade
+      parameters:
+        - in: path
+          name: tradeHash
+          required: true
+          schema:
+            type: string
+      responses:
+        "200":
+          description: Payment evidence
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/PaymentEvidence"
+
+  /config:
+    get:
+      operationId: getConfig
+      tags: [config]
+      summary: Get bot configuration
+      responses:
+        "200":
+          description: Current bot config
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/BotConfig"
+    put:
+      operationId: updateConfig
+      tags: [config]
+      summary: Update bot configuration
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/BotConfigInput"
+      responses:
+        "200":
+          description: Updated config
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/BotConfig"
+
+  /stats:
+    get:
+      operationId: getStats
+      tags: [stats]
+      summary: Get dashboard statistics
+      responses:
+        "200":
+          description: Stats summary
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Stats"
+
+  /webhook:
+    post:
+      operationId: receiveWebhook
+      tags: [webhook]
+      summary: Receive noones webhook event
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/WebhookEvent"
+      responses:
+        "200":
+          description: Webhook received
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/WebhookAck"
+
+  /bot/status:
+    get:
+      operationId: getBotStatus
+      tags: [config]
+      summary: Get bot runtime status
+      responses:
+        "200":
+          description: Bot status
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/BotStatus"
+
 components:
   schemas:
     HealthStatus:
@@ -34,3 +205,175 @@ components:
       required:
         - status
 
+    Trade:
+      type: object
+      required:
+        - id
+        - tradeHash
+        - buyerUsername
+        - fiatAmount
+        - fiatCurrency
+        - cryptoAmount
+        - cryptoCurrency
+        - noonesStatus
+        - botState
+        - createdAt
+        - updatedAt
+      properties:
+        id:
+          type: integer
+        tradeHash:
+          type: string
+        buyerUsername:
+          type: string
+        fiatAmount:
+          type: string
+        fiatCurrency:
+          type: string
+        cryptoAmount:
+          type: string
+        cryptoCurrency:
+          type: string
+        paymentMethod:
+          type: ["string", "null"]
+        noonesStatus:
+          type: string
+        botState:
+          type: string
+          description: "STARTED | PAYMENT_DETAILS_SENT | PAID_MARKED | EVIDENCE_REQUESTED | EVIDENCE_RECEIVED"
+        senderName:
+          type: ["string", "null"]
+        screenshotUrl:
+          type: ["string", "null"]
+        createdAt:
+          type: string
+        updatedAt:
+          type: string
+
+    TradeEvent:
+      type: object
+      required:
+        - id
+        - tradeHash
+        - eventType
+        - createdAt
+      properties:
+        id:
+          type: integer
+        tradeHash:
+          type: string
+        eventType:
+          type: string
+        data:
+          type: ["string", "null"]
+        createdAt:
+          type: string
+
+    PaymentEvidence:
+      type: object
+      required:
+        - id
+        - tradeHash
+        - createdAt
+      properties:
+        id:
+          type: integer
+        tradeHash:
+          type: string
+        senderName:
+          type: ["string", "null"]
+        screenshotUrl:
+          type: ["string", "null"]
+        messageText:
+          type: ["string", "null"]
+        createdAt:
+          type: string
+
+    BotConfig:
+      type: object
+      required:
+        - id
+        - paymentDetails
+        - evidenceRequestMessage
+        - updatedAt
+      properties:
+        id:
+          type: integer
+        paymentDetails:
+          type: string
+        evidenceRequestMessage:
+          type: string
+        isActive:
+          type: boolean
+        updatedAt:
+          type: string
+
+    BotConfigInput:
+      type: object
+      properties:
+        paymentDetails:
+          type: string
+        evidenceRequestMessage:
+          type: string
+        isActive:
+          type: boolean
+
+    Stats:
+      type: object
+      required:
+        - totalTrades
+        - activeTrades
+        - paidPendingRelease
+        - evidenceReceived
+        - todayTrades
+      properties:
+        totalTrades:
+          type: integer
+        activeTrades:
+          type: integer
+        paidPendingRelease:
+          type: integer
+        evidenceReceived:
+          type: integer
+        todayTrades:
+          type: integer
+
+    WebhookEvent:
+      type: object
+      required:
+        - type
+      properties:
+        type:
+          type: string
+        trade_hash:
+          type: ["string", "null"]
+        trade:
+          type: object
+          additionalProperties: true
+        message:
+          type: object
+          additionalProperties: true
+
+    WebhookAck:
+      type: object
+      required:
+        - ok
+      properties:
+        ok:
+          type: boolean
+
+    BotStatus:
+      type: object
+      required:
+        - connected
+        - activeTradeCount
+        - lastWebhookAt
+      properties:
+        connected:
+          type: boolean
+        activeTradeCount:
+          type: integer
+        lastWebhookAt:
+          type: ["string", "null"]
+        pollingEnabled:
+          type: boolean
