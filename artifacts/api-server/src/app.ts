@@ -35,8 +35,8 @@ app.use((req: Request, _res: Response, next: NextFunction) => {
   });
   req.on("end", () => {
     (req as Request & { rawBody: string }).rawBody = raw;
-    next();
   });
+  next();
 });
 
 app.use(express.json());
