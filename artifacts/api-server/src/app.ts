@@ -1,4 +1,4 @@
-import express, { type Express } from "express";
+import express, { type Express, type Request, type Response, type NextFunction } from "express";
 import cors from "cors";
 import pinoHttp from "pino-http";
 import router from "./routes";
@@ -25,7 +25,20 @@ app.use(
     },
   }),
 );
+
 app.use(cors());
+
+app.use((req: Request, _res: Response, next: NextFunction) => {
+  let raw = "";
+  req.on("data", (chunk: Buffer) => {
+    raw += chunk.toString("utf8");
+  });
+  req.on("end", () => {
+    (req as Request & { rawBody: string }).rawBody = raw;
+    next();
+  });
+});
+
 app.use(express.json());
 app.use(express.urlencoded({ extended: true }));
 
