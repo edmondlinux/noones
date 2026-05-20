@@ -8,6 +8,7 @@
 
 export interface BotStatus {
   connected: boolean;
+  connectionStatus: "not_configured" | "auth_failed" | "connected";
   activeTradeCount: number;
   /** @nullable */
   lastWebhookAt: string | null;

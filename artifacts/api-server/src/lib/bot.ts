@@ -95,7 +95,7 @@ export async function handleTradeStarted(payload: Record<string, unknown>) {
     return;
   }
 
-  if (!noonesClient.isConfigured) {
+  if (!noonesClient.hasCredentials) {
     logger.warn({ tradeHash }, "Noones API not configured, cannot send payment details");
     await updateBotState(tradeHash, "STARTED");
     return;
@@ -140,7 +140,7 @@ export async function handleTradePaid(payload: Record<string, unknown>) {
     return;
   }
 
-  if (!noonesClient.isConfigured) {
+  if (!noonesClient.hasCredentials) {
     logger.warn({ tradeHash }, "Noones not configured, skipping evidence request");
     await updateBotState(tradeHash, "PAID_MARKED");
     return;

@@ -58,9 +58,31 @@ export function Layout({ children }: { children: React.ReactNode }) {
           <div className="p-3 bg-muted rounded-sm border border-border">
             <div className="text-[10px] uppercase font-mono text-muted-foreground mb-2">Bot Status</div>
             <div className="flex items-center gap-2 mb-1">
-              <div className={cn("w-2 h-2 rounded-full", botStatus?.connected ? "bg-primary shadow-[0_0_8px_rgba(0,255,65,0.8)]" : "bg-destructive shadow-[0_0_8px_rgba(255,0,60,0.8)]")} />
-              <span className="text-xs font-mono">{botStatus?.connected ? "ONLINE" : "OFFLINE"}</span>
+              <div className={cn(
+                "w-2 h-2 rounded-full",
+                !botStatus
+                  ? "bg-muted-foreground"
+                  : botStatus.connectionStatus === "connected"
+                    ? "bg-primary shadow-[0_0_8px_rgba(0,255,65,0.8)]"
+                    : "bg-destructive shadow-[0_0_8px_rgba(255,0,60,0.8)]"
+              )} />
+              <span className="text-xs font-mono">
+                {!botStatus
+                  ? "CHECKING…"
+                  : botStatus.connectionStatus === "connected"
+                    ? "ONLINE"
+                    : botStatus.connectionStatus === "auth_failed"
+                      ? "AUTH FAILED"
+                      : "NOT CONFIGURED"}
+              </span>
             </div>
+            {botStatus && botStatus.connectionStatus !== "connected" && (
+              <p className="text-[10px] font-mono text-destructive mt-1 leading-snug">
+                {botStatus.connectionStatus === "auth_failed"
+                  ? "Invalid API credentials — check Client ID & Secret"
+                  : "Set NOONES_CLIENT_ID and NOONES_CLIENT_SECRET"}
+              </p>
+            )}
             <div className="flex items-center justify-between text-xs font-mono mt-3 text-muted-foreground">
               <span>Active Trades</span>
               <span className="text-foreground">{botStatus?.activeTradeCount ?? 0}</span>

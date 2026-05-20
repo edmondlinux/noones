@@ -62,8 +62,11 @@ router.get("/bot/status", async (_req, res) => {
   const tradesResult = await db.select().from(botConfigTable).limit(1);
   const isActive = tradesResult[0]?.isActive ?? true;
 
+  const connectionStatus = await noonesClient.testConnection();
+
   res.json({
-    connected: noonesClient.isConfigured,
+    connected: connectionStatus === "connected",
+    connectionStatus,
     activeTradeCount: 0,
     lastWebhookAt: getLastWebhookAt(),
     pollingEnabled: isActive,
