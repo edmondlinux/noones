@@ -18,6 +18,18 @@ export interface NoonesChatMessage {
   };
 }
 
+export interface NoonesTradeData {
+  trade_hash: string;
+  status: string;
+  buyer?: { username?: string };
+  fiat_amount_requested?: string;
+  fiat_currency?: string;
+  crypto_amount?: string;
+  crypto_currency_code?: string;
+  payment_method_name?: string;
+  created_at?: string;
+}
+
 class NoonesClient {
   private accessToken: string | null = null;
   private tokenExpiresAt: number = 0;
@@ -163,13 +175,21 @@ class NoonesClient {
     return data?.data?.messages ?? [];
   }
 
-  async getActiveTrades(): Promise<unknown[]> {
-    const data = await this.request<{ data: { trades: unknown[] } }>(
+  async getTradesByStatus(status: "active" | "paid" | "released" | "cancelled"): Promise<NoonesTradeData[]> {
+    const data = await this.request<{ data: { trades: NoonesTradeData[] } }>(
       "POST",
       "/noones/v1/trade/list",
-      { type: "sell", status: "active" }
+      { offer_type: "sell", trade_status: status }
     );
     return data?.data?.trades ?? [];
+  }
+
+  async getActiveTrades(): Promise<NoonesTradeData[]> {
+    const [active, paid] = await Promise.all([
+      this.getTradesByStatus("active"),
+      this.getTradesByStatus("paid"),
+    ]);
+    return [...active, ...paid];
   }
 }
 

@@ -1,5 +1,6 @@
 import app from "./app";
 import { logger } from "./lib/logger";
+import { startPolling } from "./lib/bot";
 
 const rawPort = process.env["PORT"];
 
@@ -22,4 +23,15 @@ app.listen(port, (err) => {
   }
 
   logger.info({ port }, "Server listening");
+  startPolling(60_000);
+});
+
+process.on("SIGTERM", () => {
+  logger.info("SIGTERM received, shutting down");
+  process.exit(0);
+});
+
+process.on("SIGINT", () => {
+  logger.info("SIGINT received, shutting down");
+  process.exit(0);
 });

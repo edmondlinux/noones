@@ -45,6 +45,69 @@ async function updateBotState(tradeHash: string, state: BotState) {
     .where(eq(tradesTable.tradeHash, tradeHash));
 }
 
+export async function syncTradesFromNoones(): Promise<void> {
+  if (!noonesClient.hasCredentials) return;
+
+  try {
+    const trades = await noonesClient.getActiveTrades();
+    logger.info({ count: trades.length }, "Syncing trades from Noones API");
+
+    for (const trade of trades) {
+      if (!trade.trade_hash) continue;
+
+      const existing = await db
+        .select()
+        .from(tradesTable)
+        .where(eq(tradesTable.tradeHash, trade.trade_hash))
+        .limit(1);
+
+      const noonesStatus = trade.status ?? "active";
+      const buyerUsername = trade.buyer?.username ?? "unknown";
+      const fiatAmount = trade.fiat_amount_requested ?? "0";
+      const fiatCurrency = trade.fiat_currency ?? "USD";
+      const cryptoAmount = trade.crypto_amount ?? "0";
+      const cryptoCurrency = trade.crypto_currency_code ?? "BTC";
+      const paymentMethod = trade.payment_method_name ?? null;
+
+      if (existing.length === 0) {
+        await db.insert(tradesTable).values({
+          tradeHash: trade.trade_hash,
+          buyerUsername,
+          fiatAmount,
+          fiatCurrency,
+          cryptoAmount,
+          cryptoCurrency,
+          paymentMethod,
+          noonesStatus,
+          botState: "STARTED",
+        });
+        await logEvent(trade.trade_hash, "bot.sync_imported", { source: "noones_api" });
+        logger.info({ tradeHash: trade.trade_hash }, "Imported trade from Noones sync");
+      } else {
+        await db
+          .update(tradesTable)
+          .set({ noonesStatus, updatedAt: new Date() })
+          .where(eq(tradesTable.tradeHash, trade.trade_hash));
+      }
+    }
+  } catch (err) {
+    logger.error({ err }, "Failed to sync trades from Noones API");
+  }
+}
+
+let syncInterval: ReturnType<typeof setInterval> | null = null;
+
+export function startPolling(intervalMs = 60_000) {
+  syncTradesFromNoones().catch((err) => logger.error({ err }, "Initial sync error"));
+
+  if (syncInterval) clearInterval(syncInterval);
+  syncInterval = setInterval(() => {
+    syncTradesFromNoones().catch((err) => logger.error({ err }, "Periodic sync error"));
+  }, intervalMs);
+
+  logger.info({ intervalMs }, "Trade polling started");
+}
+
 export async function handleTradeStarted(payload: Record<string, unknown>) {
   const trade = (payload.trade as Record<string, unknown>) ?? payload;
   const tradeHash = (trade.trade_hash ?? payload.trade_hash) as string;

@@ -16,7 +16,8 @@ router.get("/", async (req, res) => {
 
   let filtered = trades;
   if (params.status) {
-    filtered = filtered.filter((t) => t.noonesStatus === params.status);
+    const statusLower = params.status.toLowerCase();
+    filtered = filtered.filter((t) => t.noonesStatus.toLowerCase() === statusLower);
   }
   if (params.botState) {
     filtered = filtered.filter((t) => t.botState === params.botState);

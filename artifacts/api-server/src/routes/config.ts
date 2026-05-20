@@ -1,7 +1,7 @@
 import { Router } from "express";
 import { db } from "@workspace/db";
-import { botConfigTable } from "@workspace/db";
-import { eq } from "drizzle-orm";
+import { botConfigTable, tradesTable } from "@workspace/db";
+import { eq, inArray } from "drizzle-orm";
 import { UpdateConfigBody } from "@workspace/api-zod";
 import { noonesClient } from "../lib/noones";
 import { getLastWebhookAt } from "../lib/bot";
@@ -59,18 +59,32 @@ router.put("/config", async (req, res) => {
 });
 
 router.get("/bot/status", async (_req, res) => {
-  const tradesResult = await db.select().from(botConfigTable).limit(1);
-  const isActive = tradesResult[0]?.isActive ?? true;
+  const configRows = await db.select().from(botConfigTable).limit(1);
+  const isActive = configRows[0]?.isActive ?? true;
 
   const connectionStatus = await noonesClient.testConnection();
+
+  const activeRows = await db
+    .select()
+    .from(tradesTable)
+    .then((rows) => rows.filter((t) =>
+      inArray(tradesTable.noonesStatus, ["active", "paid"]) &&
+      ["active", "paid"].includes(t.noonesStatus)
+    ));
 
   res.json({
     connected: connectionStatus === "connected",
     connectionStatus,
-    activeTradeCount: 0,
+    activeTradeCount: activeRows.length,
     lastWebhookAt: getLastWebhookAt(),
     pollingEnabled: isActive,
   });
+});
+
+router.post("/sync", async (_req, res) => {
+  const { syncTradesFromNoones } = await import("../lib/bot");
+  await syncTradesFromNoones();
+  res.json({ ok: true, synced: true });
 });
 
 export default router;
